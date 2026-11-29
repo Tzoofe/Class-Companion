@@ -13,6 +13,9 @@ Introduction to Software Engineering course at Ariel University.
 
 Everything runs locally with no paid services: the AI features use whisper.cpp and Ollama on the host machine.
 
+<img width="1288" height="906" alt="Screenshot 2026-11-29 at 10 26 37" src="https://github.com/user-attachments/assets/722838d3-b5ca-486a-ba0d-270bcfa70c1f" />
+
+
 ## Documents
 
 Statement of Work, SRS, use cases, components, and class and sequence diagrams are in [docs/](docs/README.md).
