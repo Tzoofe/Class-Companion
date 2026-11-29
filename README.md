@@ -1,4 +1,4 @@
-# Class Companion
+# 🧑‍🏫 Class Companion
 
 A mobile-first web app (installable PWA) for classroom attendance and participation, built for the
 Introduction to Software Engineering course at Ariel University.
