@@ -16,9 +16,39 @@ Everything runs locally with no paid services: the AI features use whisper.cpp a
 <img width="1288" height="906" alt="Screenshot 2026-11-29 at 10 26 37" src="https://github.com/user-attachments/assets/722838d3-b5ca-486a-ba0d-270bcfa70c1f" />
 
 
+## The problem
+
+Tools used for teaching today are not "doing it". Attendance is taken on paper or by reading names aloud, which
+wastes class time and is easy to fake. Students rarely ask in a room of 100 people, so the lecturer cannot tell
+whether the class is following. Students who missed a lesson have no summary, and homework feedback arrives days
+or weeks after the submission. We want tools that are simpler, faster and LLM-ready.
+
+## Goal
+
+An end-to-end web application for teaching in class. Students need only a smartphone browser (no app store, the
+app installs from the browser). The lecturer needs one screen. The project is treated as a design challenge: the
+design documents are the main result, and the working app is a demo that shows the design can be built.
+
+## Scope
+
+**In scope (the five requested features):**
+
+| # | Feature | What it gives |
+|---|---|---|
+| 1 | Attendance (main feature) | Location-verified check-in from the phone, manual marking, statistics, Excel export |
+| 2 | Comments and suggestions | A course feed in real time, also written offline, optionally anonymous |
+| 3 | Polls | The lecturer launches a poll in seconds and sees live results, with a history |
+| 4 | Lesson summary | A structured summary made by AI from a lesson recording or transcript |
+| 5 | Homework review | An AI review of each submission and an anonymous comparison with the class |
+
+**Out of scope:** integration with Moodle, Zoom or the university's student system, personal identification
+numbers (the sample data is fake), native iOS and Android apps, and public cloud hosting in this version.
+
+Details: [Statement of Work](docs/01-sow.md) and [SRS](docs/02-srs.md).
+
 ## Documents
 
-Statement of Work, SRS, use cases, components, and class and sequence diagrams are in [docs/](docs/README.md).
+Statement of Work, SRS, use cases, components, class and sequence diagrams, the [testing strategy](docs/06-testing-strategy.md) and the [results summary](docs/07-results.md) are in [docs/](docs/README.md).
 
 ## Stack
 

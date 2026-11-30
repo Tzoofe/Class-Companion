@@ -7,6 +7,8 @@
 | 3 | [Use Cases and User Stories](03-use-cases.md) | Actors, use case diagram, 21 user stories, main use cases with alternative flows |
 | 4 | [Software Components](04-components.md) | Architecture, client and server components, AI pipeline, interfaces, REST endpoints, deployment |
 | 5 | [Class and Sequence Diagrams](05-design.md) | Domain model, attendance and AI class diagrams, 7 sequence diagrams |
+| 6 | [Testing Strategy](06-testing-strategy.md) | Test levels and tools, tests by class, requirements to tests, manual test plan on devices, known gaps |
+| 7 | [Results Summary](07-results.md) | What was built, what worked, problems and decisions, limits of the local AI, demo results |
 
 Other: [Testing on a phone](PHONE_TESTING.md).
 
