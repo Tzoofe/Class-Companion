@@ -14,7 +14,7 @@ demo. The five requested features were built as one installable web app (PWA) fo
 | 2 | Comments and suggestions | Built | Feed with votes, anonymity towards classmates, lecturer replies, projector view |
 | 3 | Polls | Built | Four poll types, live results, projector view |
 | 4 | Lesson summary | Built | The lecturer uploads a recording or a transcript. Local transcription and a local model write a draft; the lecturer edits and publishes. Pulling recordings from Zoom or Meet is not built |
-| 5 | Homework review | Built | PDF or ZIP submissions, review per criterion, practice reviews, grading, similarity check, anonymous comparison with the class |
+| 5 | Homework review | Built | PDF or ZIP submissions, or a link to a public GitHub repository, review per criterion, practice reviews, grading, similarity check, anonymous comparison with the class |
 
 Also built: accounts and roles, courses with a roster file, schedules, push notifications, join with a QR code,
 demo mode.
@@ -77,7 +77,7 @@ yet measured, and the measurements are added after the demo (see the manual test
 ## 7. Other limits and future work
 
 - Photo-based head count is not built; attendance is verified by location and by manual marking.
-- Homework is submitted as PDF or ZIP files. Importing a submission from a repository link is a possible addition.
+- Homework is submitted as a PDF or ZIP file, or as a link to a public GitHub repository (the server downloads a snapshot and treats it like a ZIP). Private repositories are not supported.
 - No recording import from Zoom or Meet (recordings are uploaded).
 - No hosted deployment yet; a move to cloud hosting is planned.
 - The client has no automated tests.

@@ -6,6 +6,7 @@ import mongoose from 'mongoose';
 import { config } from '../config.js';
 import { findAccessibleCourse, findOwnCourse } from '../lib/access.js';
 import { ExtractError, SUBMISSION_LIMITS, extractSubmission, isCodeSubmission } from '../lib/assignments/extract.js';
+import { fetchRepoZip } from '../lib/assignments/github.js';
 import { classOverview, classPatterns, compareToClass, gradeStats, modelFor, reviewSubmission, type Criterion } from '../lib/assignments/review.js';
 import { similarPairs } from '../lib/assignments/similarity.js';
 import { enqueueJob } from '../lib/jobs.js';
@@ -244,6 +245,41 @@ function readBody(req: Request, maxBytes: number): Promise<Buffer> {
     req.on('end', () => resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
+}
+
+type StoredFiles = Awaited<ReturnType<typeof extractSubmission>>;
+
+/** Saves a submission (and its file) and queues the AI review. Shared by file upload and GitHub link. */
+async function storeSubmission(
+  a: AssignmentDoc,
+  me: { _id: mongoose.Types.ObjectId; email: string },
+  kind: 'final' | 'practice',
+  fileName: string,
+  ext: string,
+  data: Buffer,
+  files: StoredFiles,
+) {
+  const now = new Date();
+  let s = kind === 'final' ? await Submission.findOne({ assignmentId: a._id, email: me.email, kind: 'final' }) : null;
+  if (s?.storedPath) await rm(s.storedPath, { force: true });
+  if (!s) s = new Submission({ assignmentId: a._id, courseId: a.courseId, email: me.email, studentId: me._id, kind });
+  s.set({
+    fileName,
+    fileSize: data.length,
+    files,
+    submittedAt: now,
+    lateMs: kind === 'final' ? Math.max(0, now.getTime() - a.dueAt.getTime()) : 0,
+    review: { status: 'queued', error: '', summary: '', strengths: [], improvements: [], criteria: [], model: '' },
+    grade: undefined, // a resubmission needs grading again
+    comparison: undefined,
+  });
+  await mkdir(config.submissionsDir, { recursive: true });
+  const stored = path.join(config.submissionsDir, `${s.id}${ext}`);
+  await writeFile(stored, data);
+  s.storedPath = stored;
+  await s.save();
+  void enqueueReview(s.id);
+  return s;
 }
 
 // ───────────── routes: assignments ─────────────
@@ -570,27 +606,52 @@ assignmentsRouter.post('/assignments/:aid/submissions', requireAuth, requireRole
     throw e;
   }
 
-  const now = new Date();
-  let s = kind === 'final' ? await Submission.findOne({ assignmentId: a._id, email: me.email, kind: 'final' }) : null;
-  if (s?.storedPath) await rm(s.storedPath, { force: true });
-  if (!s) s = new Submission({ assignmentId: a._id, courseId: a.courseId, email: me.email, studentId: me._id, kind });
-  s.set({
-    fileName,
-    fileSize: data.length,
-    files,
-    submittedAt: now,
-    lateMs: kind === 'final' ? Math.max(0, now.getTime() - a.dueAt.getTime()) : 0,
-    review: { status: 'queued', error: '', summary: '', strengths: [], improvements: [], criteria: [], model: '' },
-    grade: undefined, // a resubmission needs grading again
-    comparison: undefined,
-  });
-  await mkdir(config.submissionsDir, { recursive: true });
-  const stored = path.join(config.submissionsDir, `${s.id}${ext}`);
-  await writeFile(stored, data);
-  s.storedPath = stored;
-  await s.save();
-  void enqueueReview(s.id);
+  const s = await storeSubmission(a, me, kind, fileName, ext, data, files);
   res.status(201).json({ submission: submissionView(s, { lecturer: false, gradesReleased: false }) });
+});
+
+/**
+ * Student submits a link to a PUBLIC GitHub repository instead of a file: `{ url, kind }`. The server downloads
+ * the repository snapshot as a ZIP and runs it through the same pipeline as an uploaded ZIP.
+ */
+assignmentsRouter.post('/assignments/:aid/submissions/from-github', requireAuth, requireRole('student'), async (req, res) => {
+  const found = await findAssignment(String(req.params.aid), req.auth!);
+  if (!found) {
+    res.status(404).json({ error: 'Assignment not found' });
+    return;
+  }
+  const { assignment: a } = found;
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const kind = body.kind === 'practice' ? 'practice' : body.kind === 'final' ? 'final' : null;
+  const url = typeof body.url === 'string' ? body.url : '';
+  if (!kind || !url) {
+    res.status(400).json({ error: 'Enter a link to a public GitHub repository' });
+    return;
+  }
+  const me = await User.findById(req.auth!.sub, { email: 1 });
+  if (!me) {
+    res.status(401).json({ error: 'Not logged in' });
+    return;
+  }
+  if (kind === 'practice') {
+    const used = await Submission.countDocuments({ assignmentId: a._id, email: me.email, kind: 'practice', 'review.status': { $ne: 'skipped' } });
+    if (used >= a.practiceLimit) {
+      res.status(409).json({ error: 'No practice reviews left', limit: a.practiceLimit });
+      return;
+    }
+  }
+  try {
+    const { fileName, data } = await fetchRepoZip(url);
+    const files = await extractSubmission(fileName, data);
+    const s = await storeSubmission(a, me, kind, fileName, '.zip', data, files);
+    res.status(201).json({ submission: submissionView(s, { lecturer: false, gradesReleased: false }) });
+  } catch (e) {
+    if (e instanceof ExtractError) {
+      res.status(400).json({ error: e.message });
+      return;
+    }
+    throw e;
+  }
 });
 
 /**
