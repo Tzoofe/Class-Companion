@@ -27,7 +27,7 @@ overviewRouter.get('/me/overview', requireAuth, requireRole('lecturer'), async (
   const [sessions, users, openPolls, openQuestions] = await Promise.all([
     Session.find({ courseId: { $in: courseIds } }, { courseId: 1, status: 1, startsAt: 1, endsAt: 1 }),
     User.find({ email: { $in: [...new Set(courses.flatMap((c) => c.roster.map((r) => r.email)))] } }, { email: 1 }),
-    Poll.find({ courseId: { $in: courseIds }, status: 'open' }, { courseId: 1, question: 1 }),
+    Poll.find({ courseId: { $in: courseIds }, status: 'open' }, { courseId: 1, question: 1, openedAt: 1, createdAt: 1 }),
     Post.find({ courseId: { $in: courseIds }, kind: 'question', status: 'open', hidden: false }, { courseId: 1, text: 1, voterIds: 1, createdAt: 1 }),
   ]);
   const attendance = await Attendance.find({ sessionId: { $in: sessions.map((s) => s._id) }, ...PRESENT }, { sessionId: 1, email: 1, source: 1 });
@@ -82,17 +82,19 @@ overviewRouter.get('/me/overview', requireAuth, requireRole('lecturer'), async (
 
   const recap = liveSessions.length ? null : await lastLessonRecap(courses, sessions, now);
   const assignments = await Assignment.find({ courseId: { $in: courseIds }, status: 'published' }, { courseId: 1, title: 1 });
-  const ungraded = await Submission.aggregate<{ _id: unknown; n: number }>([
+  const ungraded = await Submission.aggregate<{ _id: unknown; n: number; latest: Date }>([
     { $match: { assignmentId: { $in: assignments.map((a) => a._id) }, kind: 'final', grade: { $exists: false } } },
-    { $group: { _id: '$assignmentId', n: { $sum: 1 } } },
+    { $group: { _id: '$assignmentId', n: { $sum: 1 }, latest: { $max: '$submittedAt' } } },
   ]);
-  const ungradedBy = new Map(ungraded.map((u) => [String(u._id), u.n]));
+  const ungradedBy = new Map(ungraded.map((u) => [String(u._id), u]));
 
   res.json({
     recap,
     live: {
       sessions: liveSessions,
-      polls: openPolls.map((p) => ({ courseId: String(p.courseId), courseName: name.get(String(p.courseId)) ?? '', pollId: p.id as string, question: p.question, responses: answersByPoll.get(p.id as string) ?? 0 })),
+      polls: openPolls
+        .map((p) => ({ courseId: String(p.courseId), courseName: name.get(String(p.courseId)) ?? '', pollId: p.id as string, question: p.question, responses: answersByPoll.get(p.id as string) ?? 0, openedAt: p.openedAt ?? p.createdAt }))
+        .sort((a, b) => b.openedAt.getTime() - a.openedAt.getTime()),
     },
     totals: {
       courses: courses.length,
@@ -103,12 +105,20 @@ overviewRouter.get('/me/overview', requireAuth, requireRole('lecturer'), async (
     attention: {
       questions: openQuestions
         .map((p) => ({ courseId: String(p.courseId), courseName: name.get(String(p.courseId)) ?? '', postId: p.id as string, text: p.text, votes: p.voterIds.length, createdAt: p.createdAt }))
-        .sort((a, b) => b.votes - a.votes || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
         .slice(0, 5),
-      atRisk: courseCards.filter((c) => c.atRiskCount > 0).map((c) => ({ courseId: c.id, courseName: c.name, count: c.atRiskCount })),
+      // Dated by the course's last session: that's when the list last changed.
+      atRisk: courseCards
+        .filter((c) => c.atRiskCount > 0)
+        .map((c) => ({ courseId: c.id, courseName: c.name, count: c.atRiskCount, at: c.lastSession?.startsAt ?? null }))
+        .sort((a, b) => (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0)),
       toGrade: assignments
         .filter((a) => ungradedBy.get(a.id as string))
-        .map((a) => ({ courseId: String(a.courseId), courseName: name.get(String(a.courseId)) ?? '', assignmentId: a.id as string, title: a.title, count: ungradedBy.get(a.id as string)! })),
+        .map((a) => {
+          const u = ungradedBy.get(a.id as string)!;
+          return { courseId: String(a.courseId), courseName: name.get(String(a.courseId)) ?? '', assignmentId: a.id as string, title: a.title, count: u.n, latestAt: u.latest };
+        })
+        .sort((a, b) => b.latestAt.getTime() - a.latestAt.getTime()),
     },
     courses: courseCards,
   });

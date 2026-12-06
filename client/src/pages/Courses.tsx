@@ -282,6 +282,26 @@ function LecturerHome() {
   const { questions, atRisk, toGrade } = overview.attention;
   const polls = overview.live.polls;
   const nothingToDo = !questions.length && !atRisk.length && !polls.length && !toGrade.length;
+  // One list, newest first, whatever the kind of item.
+  const time = (iso: string | null) => (iso ? new Date(iso).getTime() : 0);
+  const attentionItems = [
+    ...questions.map((q) => ({
+      at: time(q.createdAt),
+      row: <ActionRow key={q.postId} to={`/courses/${q.courseId}/feed`} title={q.text} detail={`שאלה ללא מענה ב${q.courseName}${q.votes ? `, ${q.votes} 👍` : ''}`} />,
+    })),
+    ...polls.map((p) => ({
+      at: time(p.openedAt),
+      row: <ActionRow key={p.pollId} to={`/courses/${p.courseId}/polls`} title={p.question} detail={`סקר פתוח ב${p.courseName}, ${p.responses} ענו`} />,
+    })),
+    ...toGrade.map((t) => ({
+      at: time(t.latestAt),
+      row: <ActionRow key={t.assignmentId} to={`/courses/${t.courseId}/assignments/${t.assignmentId}`} title={`${t.count} הגשות ממתינות לציון`} detail={`${t.title}, ${t.courseName}`} />,
+    })),
+    ...atRisk.map((r) => ({
+      at: time(r.at),
+      row: <ActionRow key={r.courseId} to={`/courses/${r.courseId}/students`} title={`${r.count} סטודנטים מתחת ל-70% נוכחות`} detail={r.courseName} warn />,
+    })),
+  ].sort((a, b) => b.at - a.at);
 
   return (
     <div className="space-y-6">
@@ -323,18 +343,7 @@ function LecturerHome() {
             <p className="text-ink-2">אין כרגע שום דבר שמחכה לך.</p>
           ) : (
             <ul className="divide-y divide-line">
-              {questions.map((q) => (
-                <ActionRow key={q.postId} to={`/courses/${q.courseId}/feed`} title={q.text} detail={`שאלה ללא מענה ב${q.courseName}${q.votes ? `, ${q.votes} 👍` : ''}`} />
-              ))}
-              {polls.map((p) => (
-                <ActionRow key={p.pollId} to={`/courses/${p.courseId}/polls`} title={p.question} detail={`סקר פתוח ב${p.courseName}, ${p.responses} ענו`} />
-              ))}
-              {toGrade.map((t) => (
-                <ActionRow key={t.assignmentId} to={`/courses/${t.courseId}/assignments/${t.assignmentId}`} title={`${t.count} הגשות ממתינות לציון`} detail={`${t.title}, ${t.courseName}`} />
-              ))}
-              {atRisk.map((r) => (
-                <ActionRow key={r.courseId} to={`/courses/${r.courseId}/students`} title={`${r.count} סטודנטים מתחת ל-70% נוכחות`} detail={r.courseName} warn />
-              ))}
+              {attentionItems.map((item) => item.row)}
             </ul>
           )}
         </Tile>

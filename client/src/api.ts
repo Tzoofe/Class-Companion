@@ -499,13 +499,13 @@ export interface LecturerOverview {
   recap: LessonRecap | null;
   live: {
     sessions: { courseId: string; courseName: string; sessionId: string; present: number; manual: number; rosterCount: number; endsAt: string }[];
-    polls: { courseId: string; courseName: string; pollId: string; question: string; responses: number }[];
+    polls: { courseId: string; courseName: string; pollId: string; question: string; responses: number; openedAt: string }[];
   };
   totals: { courses: number; students: number; openQuestions: number; weekAttendancePercent: number | null };
   attention: {
     questions: { courseId: string; courseName: string; postId: string; text: string; votes: number; createdAt: string }[];
-    atRisk: { courseId: string; courseName: string; count: number }[];
-    toGrade: { courseId: string; courseName: string; assignmentId: string; title: string; count: number }[];
+    atRisk: { courseId: string; courseName: string; count: number; at: string | null }[];
+    toGrade: { courseId: string; courseName: string; assignmentId: string; title: string; count: number; latestAt: string }[];
   };
   courses: {
     id: string;
