@@ -6,6 +6,7 @@ import { KIND_HE, LinkButton, dayLabel, timing } from '../components/AgendaList'
 import { Bento, TextLink, Tile } from '../components/Bento';
 import DotGrid, { DotLegend } from '../components/DotGrid';
 import { IconPin } from '../components/icons';
+import InstallCard from '../components/InstallCard';
 import NotificationsCard from '../components/NotificationsCard';
 import { ErrorBox, ghostButton, pillButton } from '../components/ui';
 
@@ -306,6 +307,7 @@ function LecturerHome() {
   return (
     <div className="space-y-6">
       <h1 className="sr-only">דף הבית</h1>
+      <InstallCard />
       <ErrorBox>{error}</ErrorBox>
       <Bento>
         <NowTile overview={overview} agenda={agenda} />
@@ -409,6 +411,7 @@ function StudentHome() {
   return (
     <div className="space-y-6">
       <h1 className="sr-only">דף הבית</h1>
+      <InstallCard />
       <NotificationsCard />
       <ErrorBox>{error}</ErrorBox>
       {courses === null && !error && <p className="text-ink-3">טוען…</p>}
