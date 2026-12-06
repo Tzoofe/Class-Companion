@@ -1,3 +1,4 @@
+import { rm } from 'node:fs/promises';
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import { ATTENDANCE_RULES, isPreciseEnoughToStart } from '../../../shared/attendance.js';
@@ -19,6 +20,9 @@ import { countOpenQuestions } from './posts.js';
 import { Course } from '../models/Course.js';
 import { Session } from '../models/Session.js';
 import { User } from '../models/User.js';
+import { Poll, PollResponse } from '../models/Poll.js';
+import { LessonSummary } from '../models/LessonSummary.js';
+import { CourseEvent } from '../models/CourseEvent.js';
 
 export const coursesRouter = Router();
 /** Roster files arrive as base64 in JSON ({ fileName, fileBase64 }) — works the same locally and on Cloud Functions. */
@@ -168,6 +172,38 @@ coursesRouter.patch('/:id', requireRole('lecturer'), async (req, res) => {
   }
   await course.save();
   res.json({ course: await settingsView(course) });
+});
+
+/** Delete a course and everything in it: sessions, attendance, posts, polls, summaries, assignments, events and stored files. */
+coursesRouter.delete('/:id', requireRole('lecturer'), async (req, res) => {
+  const course = await findOwnCourse(String(req.params.id), req.auth!.sub);
+  if (!course) {
+    res.status(404).json({ error: 'Course not found' });
+    return;
+  }
+  const courseId = course._id;
+  const [sessionIds, pollIds, assignmentIds, summaries] = await Promise.all([
+    Session.find({ courseId }).distinct('_id'),
+    Poll.find({ courseId }).distinct('_id'),
+    Assignment.find({ courseId }).distinct('_id'),
+    LessonSummary.find({ courseId }, { mediaPath: 1 }),
+  ]);
+  const submissions = await Submission.find({ assignmentId: { $in: assignmentIds } }, { storedPath: 1 });
+  const files = [...submissions.map((s) => s.storedPath), ...summaries.map((s) => s.mediaPath)].filter((f): f is string => !!f);
+  await Promise.all(files.map((f) => rm(f, { force: true })));
+  await Promise.all([
+    Attendance.deleteMany({ sessionId: { $in: sessionIds } }),
+    Session.deleteMany({ courseId }),
+    Post.deleteMany({ courseId }),
+    PollResponse.deleteMany({ pollId: { $in: pollIds } }),
+    Poll.deleteMany({ courseId }),
+    LessonSummary.deleteMany({ courseId }),
+    Submission.deleteMany({ assignmentId: { $in: assignmentIds } }),
+    Assignment.deleteMany({ courseId }),
+    CourseEvent.deleteMany({ courseId }),
+  ]);
+  await course.deleteOne();
+  res.json({ ok: true });
 });
 
 /** Add one student to the roster. */

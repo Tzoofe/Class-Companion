@@ -122,7 +122,7 @@ flowchart TB
 | Area | Endpoints |
 |---|---|
 | Auth | `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`, `GET /api/auth/signup-config` |
-| Courses | `GET/POST /api/courses`, `POST /api/courses/preview`, `GET /api/courses/:id/settings`, `PATCH /api/courses/:id`, `POST/PUT /api/courses/:id/roster`, `DELETE /api/courses/:id/roster/:email`, `GET /api/courses/:id/students`, `GET /api/courses/:id/dashboard`, `GET /api/courses/:id/export` |
+| Courses | `GET/POST /api/courses`, `POST /api/courses/preview`, `GET /api/courses/:id/settings`, `PATCH/DELETE /api/courses/:id`, `POST/PUT /api/courses/:id/roster`, `DELETE /api/courses/:id/roster/:email`, `GET /api/courses/:id/students`, `GET /api/courses/:id/dashboard`, `GET /api/courses/:id/export` |
 | Join | `GET/POST /api/join/:code`, `GET/POST /api/courses/:id/join`, `POST /api/courses/demo` |
 | Attendance | `POST /api/courses/:id/sessions`, `GET /api/courses/:id/sessions[/active]`, `GET /api/sessions/:id`, `POST /api/sessions/:id/close`, `GET /api/sessions/:id/roster`, `PUT /api/sessions/:id/attendance`, `POST /api/sessions/:id/range`, `POST /api/sessions/:id/check-in` |
 | Feed | `GET/POST /api/courses/:id/posts`, `POST /api/posts/:postId/vote`, `PATCH/DELETE /api/posts/:postId` |

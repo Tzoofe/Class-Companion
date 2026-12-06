@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, fileBody, type CourseSettings as Settings } from '../api';
 import { ErrorBox, Field, BackLink, Toggle } from '../components/ui';
 
@@ -187,6 +187,52 @@ function Reupload({ courseId, onSaved }: { courseId: string; onSaved: (c: Settin
   );
 }
 
+/** Permanent delete, behind an inline confirmation that says what goes with it. */
+function DeleteCourse({ course }: { course: Settings }) {
+  const navigate = useNavigate();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function remove() {
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/courses/${course.id}`, { method: 'DELETE' });
+      navigate('/', { replace: true });
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className={card}>
+      <h2>מחיקת הקורס</h2>
+      {!confirming ? (
+        <button type="button" onClick={() => setConfirming(true)} className="text-sm text-bad hover:underline">
+          מחיקת הקורס…
+        </button>
+      ) : (
+        <div className="space-y-3 rounded-xl bg-bad-soft p-3">
+          <p className="text-sm">
+            למחוק את <strong className="font-medium">{course.name}</strong>? יימחקו גם כל המפגשים והנוכחות, השאלות וההצעות, הסקרים, סיכומי השיעורים, המטלות וההגשות. אי אפשר לבטל את זה.
+          </p>
+          <ErrorBox>{error}</ErrorBox>
+          <div className="flex items-center gap-4">
+            <button type="button" disabled={busy} onClick={remove} className="rounded-full bg-bad px-4 py-2 text-sm font-medium text-white hover:brightness-110 disabled:opacity-50">
+              {busy ? '…' : 'מחיקה לצמיתות'}
+            </button>
+            <button type="button" disabled={busy} onClick={() => setConfirming(false)} className="text-sm text-ink-2 hover:underline">
+              ביטול
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** Lecturer: rename the course, change the radius, and manage the roster. */
 export default function CourseSettings() {
   const { id = '' } = useParams();
@@ -271,6 +317,8 @@ export default function CourseSettings() {
           ))}
         </ul>
       </section>
+
+      <DeleteCourse course={course} />
     </div>
   );
 }

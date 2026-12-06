@@ -115,6 +115,7 @@ Geolocation on a phone requires HTTPS — see [docs/PHONE_TESTING.md](docs/PHONE
 | GET | `/api/me/overview` | lecturer | home page: live sessions & polls, totals, top open questions, low-attendance counts, per-course cards (trend, average, last session) |
 | GET | `/api/me/agenda?from&days` | any | classes and events of all my courses (lecturer: own; student: roster), with local `now` |
 | GET · PATCH | `/api/courses/:id/settings` · `/api/courses/:id` | lecturer (own) | settings view; rename / change default radius |
+| DELETE | `/api/courses/:id` | lecturer (own) | delete the course with its sessions, posts, polls, summaries, assignments and files |
 | POST · DELETE · PUT | `/api/courses/:id/roster[/:email]` | lecturer (own) | add one student · remove one · re-upload a file (`mode: merge\|replace`) |
 | GET · PUT | `/api/courses/:id/schedule` | member · lecturer | weekly slots (`weekday`, `start`, `end`, `title`, `place`) and semester dates; changes notify students |
 | POST · PUT · DELETE | `/api/courses/:id/events` · `/api/events/:id` | lecturer (own) | one-off events: extra lesson, office hours, meeting, exam, other, or `cancelled` (one occurrence of a slot); upcoming changes notify students |
