@@ -35,6 +35,29 @@ export function parseGithubUrl(raw: string): { owner: string; repo: string; ref:
   return { owner, repo, ref };
 }
 
+/**
+ * Reads the body piece by piece and stops as soon as it passes `maxBytes`. GitHub often sends no
+ * Content-Length, so the cap has to hold while downloading, not after the whole file is in memory.
+ */
+async function readCapped(res: Response, maxBytes: number, ctl: AbortController): Promise<Buffer> {
+  if (!res.body) return Buffer.alloc(0);
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      ctl.abort();
+      throw new ExtractError('The repository is too large');
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks, total);
+}
+
 /** Downloads the repository as a ZIP (size-capped, with a timeout). Throws ExtractError with a user-facing message. */
 export async function fetchRepoZip(raw: string): Promise<{ fileName: string; data: Buffer }> {
   const p = parseGithubUrl(raw);
@@ -47,8 +70,7 @@ export async function fetchRepoZip(raw: string): Promise<{ fileName: string; dat
     if (!res.ok) throw new ExtractError('Could not download the repository');
     const declared = Number(res.headers.get('content-length') ?? 0);
     if (declared > SUBMISSION_LIMITS.uploadBytes) throw new ExtractError('The repository is too large');
-    const data = Buffer.from(await res.arrayBuffer());
-    if (data.length > SUBMISSION_LIMITS.uploadBytes) throw new ExtractError('The repository is too large');
+    const data = await readCapped(res, SUBMISSION_LIMITS.uploadBytes, ctl);
     if (!data.length) throw new ExtractError('The repository is empty');
     return { fileName: `${p.repo}.zip`, data };
   } catch (e) {

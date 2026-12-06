@@ -361,6 +361,29 @@ describe('GitHub link submission', () => {
     expect(await Submission.countDocuments()).toBe(0);
   });
 
+  it('stops downloading as soon as a repository without a declared size passes the limit', async () => {
+    const MB = 1024 * 1024;
+    let sent = 0;
+    // An endless download with no Content-Length: 1 MB pieces until the reader gives up.
+    setGithubFetch(async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull(c) {
+            sent += MB;
+            c.enqueue(new Uint8Array(MB));
+          },
+        }),
+      ),
+    );
+    const { students, create } = await setup(1);
+    const a = (await create({ dueAt: future(), publish: true })).body.assignment;
+    const res = await post(students[0], a.id, { url: 'https://github.com/me/huge', kind: 'final' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('The repository is too large');
+    expect(sent).toBeLessThanOrEqual(53 * MB); // the 50 MB cap plus a little read-ahead, not the whole stream
+    expect(await Submission.countDocuments()).toBe(0);
+  });
+
   it('counts against the practice limit', async () => {
     setGithubFetch(async () => new Response(new Uint8Array(REPO_ZIP())));
     const { students, create } = await setup(1);
