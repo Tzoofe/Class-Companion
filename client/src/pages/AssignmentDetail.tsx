@@ -105,12 +105,43 @@ function Upload({ aid, kind, label, disabled, onDone }: { aid: string; kind: 'fi
       if (input.current) input.current.value = '';
     }
   }
+  const [link, setLink] = useState('');
+  const [linking, setLinking] = useState(false);
+  /** Submit a public GitHub repository link; the server downloads it and treats it like an uploaded ZIP. */
+  async function submitLink() {
+    if (!link.trim()) return;
+    setError('');
+    setLinking(true);
+    try {
+      await api(`/assignments/${aid}/submissions/from-github`, { method: 'POST', json: { url: link.trim(), kind } });
+      setLink('');
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLinking(false);
+    }
+  }
   return (
     <div className="space-y-2">
       <input ref={input} type="file" accept=".pdf,.zip,application/pdf,application/zip" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
       <button type="button" disabled={disabled || progress !== null} onClick={() => input.current?.click()} className={kind === 'final' ? pillButton : ghostButton}>
         {progress !== null ? `מעלה… ${Math.round(progress * 100)}%` : label}
       </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          type="url"
+          dir="ltr"
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+          placeholder="או קישור ל-GitHub: https://github.com/user/repo"
+          aria-label="קישור למאגר GitHub ציבורי"
+          className="min-w-0 flex-1 rounded-full border border-line-strong bg-surface-2 px-3 py-2 text-sm outline-none focus:border-accent"
+        />
+        <button type="button" disabled={disabled || linking || progress !== null || !link.trim()} onClick={submitLink} className={ghostButton}>
+          {linking ? 'מוריד…' : 'שליחת קישור'}
+        </button>
+      </div>
       <ErrorBox>{error}</ErrorBox>
     </div>
   );

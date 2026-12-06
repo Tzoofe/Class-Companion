@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { config } from '../src/config';
+import { parseGithubUrl, setGithubFetch } from '../src/lib/assignments/github';
 import { settleJobs } from '../src/lib/jobs';
 import { setPushSender, settlePushes, type PushSender } from '../src/lib/push';
 import type { LlmClient } from '../src/lib/summaries/llm';
@@ -23,6 +24,7 @@ afterAll(() => delete process.env.SUBMISSIONS_DIR);
 afterEach(() => {
   setReviewLlm(null);
   setPushSender(null);
+  setGithubFetch(null);
 });
 
 const models: string[] = [];
@@ -315,5 +317,56 @@ describe('comparison with the class and grade distribution', () => {
     const stats = (await api().get(`/api/assignments/${a.id}`).set(students[0])).body.gradeStats;
     expect(stats).toMatchObject({ count: 6, mean: 73.3, median: 77.5, binWidth: 10 });
     expect(stats.bins).toEqual([0, 0, 0, 0, 1, 1, 0, 1, 1, 2]);
+  });
+});
+
+describe('GitHub link submission', () => {
+  const REPO_ZIP = () => makeZip({ 'hw-main/main.py': 'def fact(n):\n    # base case\n    return 1 if n == 0 else n * fact(n - 1)\n' });
+  const post = (auth: Record<string, string>, aid: string, body: object) => api().post(`/api/assignments/${aid}/submissions/from-github`).set(auth).send(body);
+
+  it('parses only public github.com repository links', () => {
+    expect(parseGithubUrl('https://github.com/me/hw')).toEqual({ owner: 'me', repo: 'hw', ref: 'HEAD' });
+    expect(parseGithubUrl('https://github.com/me/hw.git/')).toMatchObject({ repo: 'hw' });
+    expect(parseGithubUrl('https://github.com/me/hw/tree/dev')).toMatchObject({ ref: 'dev' });
+    for (const bad of ['http://github.com/me/hw', 'https://evil.com/me/hw', 'https://github.com/me', 'https://github.com/me/..', 'not a url', 'https://github.com/me/hw/tree/a/../b'])
+      expect(parseGithubUrl(bad), bad).toBeNull();
+  });
+
+  it('downloads the repository and reviews it like an uploaded ZIP', async () => {
+    const urls: string[] = [];
+    setGithubFetch(async (url) => (urls.push(url), new Response(new Uint8Array(REPO_ZIP()))));
+    const { students, create } = await setup(1);
+    const a = (await create({ dueAt: future(), publish: true })).body.assignment;
+    const res = await post(students[0], a.id, { url: 'https://github.com/me/hw', kind: 'final' });
+    expect(res.status).toBe(201);
+    expect(urls).toEqual(['https://codeload.github.com/me/hw/zip/HEAD']);
+    await settleJobs();
+    const saved = await Submission.findOne({ kind: 'final' });
+    expect(saved).toMatchObject({ fileName: 'hw.zip' });
+    expect(saved!.review!.status).toBe('done');
+    expect(readdirSync(dir).some((f) => f.endsWith('.zip'))).toBe(true);
+  });
+
+  it('rejects bad links and missing repositories with a reason, and never fetches non-GitHub hosts', async () => {
+    let calls = 0;
+    setGithubFetch(async () => (calls++, new Response('nope', { status: 404 })));
+    const { students, create } = await setup(1);
+    const a = (await create({ dueAt: future(), publish: true })).body.assignment;
+    expect((await post(students[0], a.id, { url: 'https://evil.com/me/hw', kind: 'final' })).status).toBe(400);
+    expect(calls).toBe(0);
+    const missing = await post(students[0], a.id, { url: 'https://github.com/me/private', kind: 'final' });
+    expect(missing.status).toBe(400);
+    expect(missing.body.error).toMatch(/public/);
+    expect((await post(students[0], a.id, { url: 'https://github.com/me/hw' })).status).toBe(400); // no kind
+    expect(await Submission.countDocuments()).toBe(0);
+  });
+
+  it('counts against the practice limit', async () => {
+    setGithubFetch(async () => new Response(new Uint8Array(REPO_ZIP())));
+    const { students, create } = await setup(1);
+    const a = (await create({ dueAt: future(), publish: true, practiceLimit: 1 })).body.assignment;
+    expect((await post(students[0], a.id, { url: 'https://github.com/me/hw', kind: 'practice' })).status).toBe(201);
+    await settleJobs();
+    expect((await post(students[0], a.id, { url: 'https://github.com/me/hw', kind: 'practice' })).status).toBe(409);
   });
 });
