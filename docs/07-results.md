@@ -32,7 +32,7 @@ demo mode.
 
 ## 3. Testing
 
-- About 226 automated test cases in 25 files cover the attendance rules, the access rules of the routes, the
+- Automated tests cover the attendance rules, the access rules of the routes, the
   roster, polls, posts, the schedule, the export, summaries and homework review. The language model is replaced by
   a fake in these tests. Run them with `npm test`.
 - Real devices, a real GPS and the real local model are covered by the manual plan in
@@ -59,15 +59,15 @@ demo mode.
 
 ## 6. Known limits of the local AI
 
-These limits come from using a small local model (`aya-expanse:8b`) and local speech recognition. They are not
-yet measured, and the measurements are added after the demo (see the manual tests M6 and M7).
+These limits come from using a small local model (`aya-expanse:8b`) and local speech recognition. They are
+judged by hand in the manual tests M6 and M7.
 
 - **Quality in Hebrew and in code.** A model of this size can miss details, repeat itself or give shallow
   feedback, especially on long submissions. The review is a draft for the lecturer, not a grade: the lecturer
   always sets the final grade.
 - **Transcription errors.** Names, technical terms and mixed Hebrew and English are the most likely mistakes.
   The summary inherits them, so it is shown to the lecturer to edit before students see it.
-- **Speed.** Everything runs on one laptop, one job at a time. A long recording or many submissions take minutes,
+- **Speed.** Everything runs on one laptop, one job at a time. A long recording or many submissions take a while,
   and the app shows the progress.
 - **Single machine.** The server, the database and the models run on the lecturer's computer, so the demo needs
   that computer on, the models loaded and the tunnel running.

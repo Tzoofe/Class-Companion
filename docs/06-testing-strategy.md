@@ -26,7 +26,7 @@ This document says what is tested, how, and where the gaps are. It follows the c
 tests inject `FakeLlm` through `setReviewLlm` and `setSummaryEngines`. Transcription is replaced the same way.
 
 **How to run.** `npm test` (server tests), `npm run typecheck` (client and server) from the repository root.
-The suite has 25 test files and about 226 test cases (counted in the source).
+The test files are in `server/tests`.
 
 ## 3. Tests by class
 
@@ -40,7 +40,7 @@ The first column uses the names from the class diagrams in [05-design.md](05-des
 | `Stats` | `stats.test.ts`, `dashboard.test.ts`, `students.api.test.ts` | Active-session rule, per-student rows, percentages, dashboard history, students under the threshold, mandatory-attendance setting |
 | `Export` | `export.test.ts` | Wall-clock conversion, sheet names, workbook content, the export route and its access rule |
 | `RosterEntry`, roster parsing | `roster.test.ts`, `courses.api.test.ts` | Header matching in Hebrew and English, duplicate removal, skipped rows, committed sample rosters, preview and creation of a course |
-| `Course`, `ScheduleSlot`, `CourseEvent` | `schedule.test.ts`, `schedule.api.test.ts`, `recap.api.test.ts` | Time helpers, slot and event validation, agenda building, cancelled occurrences, settings, overview recap |
+| `Course`, `ScheduleSlot`, `CourseEvent` | `schedule.test.ts`, `schedule.api.test.ts`, `recap.api.test.ts`, `deleteCourse.api.test.ts` | Time helpers, slot and event validation, agenda building, cancelled occurrences, settings, overview recap, deleting a course with its data and files |
 | `User`, join codes | `auth.api.test.ts`, `join.api.test.ts` | Sign-up and login, university e-mail rule, token, join by code, demo course and demo actions |
 | `Post` (questions feed) | `posts.api.test.ts` | Posting, idempotency per client id, rate limit, anonymity (the author is never sent to classmates), votes, lecturer moderation |
 | `Poll`, `PollResponse` | `polls.test.ts`, `polls.api.test.ts` | Input validation, answer reading, aggregation, lifecycle (open closes another open poll), audience, scale and text polls, dashboard and export |
@@ -81,8 +81,8 @@ file, with the date, the device and the place.
 | M3 | Start a session and check in from three phones, one of them outside the room | Two accepted, one rejected | _to be recorded_ |
 | M4 | Join with the QR code on three phones | All three reach the course | _to be recorded_ |
 | M5 | Push: turn it on from the home-screen app, open attendance | The notification arrives on both platforms | _to be recorded_ |
-| M6 | Summary of a real recording (about 10 minutes) with the local model | A readable summary with time stamps; the time it took is noted | _to be recorded_ |
-| M7 | Review of three real submissions, and a comparison with the class | Scores and comments are sensible; the time it took is noted | _to be recorded_ |
+| M6 | Summary of a real recording with the local model | A readable summary with time stamps | _to be recorded_ |
+| M7 | Review of three real submissions, and a comparison with the class | Scores and comments are sensible | _to be recorded_ |
 | M8 | Questions feed offline: write a post without a connection, then reconnect | The post arrives once | _to be recorded_ |
 | M9 | Polls on the projector view during the demo | Results update while students answer | _to be recorded_ |
 
@@ -90,5 +90,5 @@ file, with the date, the device and the place.
 
 - The client has no automated tests; it is covered by strict type checking and by the manual plan.
 - The real model is never run in the automated suite. Quality of the Hebrew output is judged by hand (M6, M7).
-- Load is not tested. The server is expected to serve one class (up to about 100 students) from one machine.
+- Load is not tested. The server is expected to serve one class at a time from one machine.
 - Browser and device differences (iOS Safari, Android Chrome) are covered only by the manual plan.
